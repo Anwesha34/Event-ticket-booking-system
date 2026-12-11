@@ -1,11 +1,15 @@
 import { Router } from 'express';
 import { requireAdmin, type AuthenticatedRequest } from '../middleware/auth';
+import type { BookingService } from '../services/bookingService';
 import { EventService, parsePositiveIntId, type SearchEventsQuery } from '../services/eventService';
 
 /**
  * Creates the Express router for `/api/events/*` endpoints.
  */
-export function createEventRouter(eventService: EventService): Router {
+export function createEventRouter(
+  eventService: EventService,
+  bookingService: BookingService,
+): Router {
   const router = Router();
 
   router.get('/', (req: AuthenticatedRequest, res, next) => {
@@ -61,6 +65,26 @@ export function createEventRouter(eventService: EventService): Router {
       const eventId = parsePositiveIntId(String(req.params.id), 'event ID');
       eventService.deleteEvent(eventId);
       res.status(200).json({ message: 'Event deleted successfully' });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/:id/book', (req: AuthenticatedRequest, res, next) => {
+    try {
+      const eventId = parsePositiveIntId(String(req.params.id), 'event ID');
+      const booking = bookingService.bookTickets(req.user!.id, eventId, req.body);
+      res.status(201).json({ booking });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/:id/add-seats', requireAdmin, (req, res, next) => {
+    try {
+      const eventId = parsePositiveIntId(String(req.params.id), 'event ID');
+      const event = eventService.addSeats(eventId, req.body);
+      res.status(200).json({ event });
     } catch (error) {
       next(error);
     }

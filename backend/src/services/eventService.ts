@@ -43,6 +43,16 @@ const createEventSchema = z.object({
   description: z.string().trim().max(1000).optional().default(''),
 });
 
+const addSeatsSchema = z.object({
+  seats: z
+    .number({
+      required_error: 'Number of seats is required',
+      invalid_type_error: 'Seats must be a whole number',
+    })
+    .int('Seats must be a whole number')
+    .min(1, 'Must add at least 1 seat'),
+});
+
 const updateEventSchema = createEventSchema.partial().refine(
   (data) => Object.keys(data).length > 0,
   'At least one field must be provided for update',
@@ -262,6 +272,18 @@ export class EventService {
   public deleteEvent(eventId: number): void {
     this.getEventById(eventId);
     this.db.prepare('DELETE FROM events WHERE id = ?').run(eventId);
+  }
+
+  public addSeats(eventId: number, input: unknown): EventRecord {
+    const parsed = addSeatsSchema.parse(input);
+    this.getEventById(eventId);
+
+    const updatedAt = new Date().toISOString();
+    this.db
+      .prepare('UPDATE events SET seats_available = seats_available + ?, updated_at = ? WHERE id = ?')
+      .run(parsed.seats, updatedAt, eventId);
+
+    return this.getEventById(eventId);
   }
 
   public getEventById(eventId: number): EventRecord {
